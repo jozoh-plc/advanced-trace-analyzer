@@ -1,6 +1,6 @@
 # Advanced Trace Analyzer
 
-Windows program for viewing and evaluating Trace records from **B&R Automation Studio 6** and general CSV files: step response, comparison of controllers, linearization and system identification.
+Windows program for viewing and evaluating Trace records from **B&R Automation Studio 6** and general CSV files: step response, comparison of controllers, linearization, system identification and controller design.
 
 [![Main window with a step response evaluated between two cursors](docs/main_window.png)](docs/main_window.png)
 
@@ -26,6 +26,7 @@ The program is not digitally signed, so Windows may show a SmartScreen warning a
 - **Data processing:** filters and other operations on signals, deleting a section, appending records.
 - **Linearization:** static characteristic with a dead zone and its inverse, measured from steps of the input.
 - **System identification:** process models with dead time, OE, ARX and ARMAX, automatic selection of the structure, validation and residual test.
+- **Controller design:** P, PI, PD and PID parameters from the identified model, with a simulation of the closed loop.
 - **Export:** Excel, CSV, Matlab, Python, C, HTML reports and libraries for Automation Studio.
 - **Languages:** English and Slovak, with an illustrated user guide that works offline.
 
@@ -41,7 +42,7 @@ The sample records have known process parameters, so you can check the results:
 | Sample record | What to try |
 |---|---|
 | Closed loop | step response and control performance |
-| Open loop | system identification (`F7`) |
+| Open loop | system identification (`F7`) and controller design (`Ctrl+R`) |
 | Linearization | static characteristic of a process with a dead zone (`F9`) |
 | Controller performance | comparison of four controllers (`Shift+F6`) |
 
@@ -65,6 +66,18 @@ The model is calculated from the data between the cursors and its simulation is 
 
 [![Identified model compared with the measurement](docs/system_identification.png)](docs/system_identification.png)
 
+## Controller Design
+
+The parameters of a P, PI, PD or PID controller are calculated from the identified model by the SIMC rules. The window shows at once how the closed loop responds to a step of the setpoint and to a disturbance.
+
+[![Controller design with a simulation of the closed loop](docs/controller_design.png)](docs/controller_design.png)
+
+- Two sliders set the speed of the loop and the emphasis on disturbance rejection. A coloured scale shows the robustness.
+- Your own parameters, for example from the PLC, can be compared with the proposed ones.
+- Design for a standard PID (export of C code), for the block `PIDsisoM` (export of the library with a test program) or for `MTBasicsPID` from B&R (parameters as ST text).
+
+The design is only as good as the model. Validate the model before use and start with a slow speed on the machine.
+
 ## Libraries for Automation Studio
 
 The results can be exported as a library with function blocks in ST. They can be called from a program in any language supported by Automation Studio.
@@ -74,6 +87,7 @@ The results can be exported as a library with function blocks in ST. They can be
 | [`LINIsiso`](docs/function-blocks.md#linisiso) | `LINsiso` | linearization, between the controller and the PLC output |
 | [`LINFsiso`](docs/function-blocks.md#linfsiso) | `LINsiso` | static characteristic for a simulation of the process |
 | [`ProcessModel`](docs/function-blocks.md#processmodel) | `MDLsiso` | dynamic model of the process for a simulation |
+| [`PIDsisoM`](docs/function-blocks.md#pidsisom) | `PIDsisoM` | PID controller with setpoint weight, anti-windup and manual mode, multi-instance |
 
 <img src="docs/LINIsiso_FB.png" width="440" alt="Function block LINIsiso" />
 
@@ -81,7 +95,7 @@ Interface, call syntax, StatusID and an example: [Function blocks for Automation
 
 **Adding a library to a project**
 
-1. Export it: *Linearization → Export linearization…* or *System Identification → Export model…*, format *Library for Automation Studio*.
+1. Export it: *Linearization → Export linearization…* or *System Identification → Export model…*, format *Library for Automation Studio*, or *Controller design → Export PIDsisoM…*
 2. Extract the zip file.
 3. In the *Logical View* select the folder **Libraries**, double-click **Existing Library** and choose the extracted folder.
 
@@ -101,4 +115,3 @@ If you use this software in your scientific work or publication, please include 
 
 - **[DMCsisoM](https://github.com/jozoh-plc/DMCsisoM)** – multi-instance SISO model predictive control. Advanced Trace Analyzer exports the step response for it.
 - **[MPCmimo](https://github.com/jozoh-plc/MPCmimo)** – multi-instance MIMO model predictive control.
-
