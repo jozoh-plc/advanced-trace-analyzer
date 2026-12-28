@@ -165,6 +165,8 @@ PIDsisoM is a PID controller. The parameters Gain, IntegrationTime, DerivativeTi
 | `MinOut, MaxOut` | `LREAL` | Limits of Out, MinOut &lt; MaxOut. |
 | `SampleTime` | `UDINT` | Cycle time of the task [µs], for example RTInfo_0.cycle_time. |
 
+Equations, quantities and the choice of the parameters: [Function description](#function-description).
+
 ### Call syntax
 
 ST
@@ -201,6 +203,154 @@ OutU = PIDsisoM_0.Out;
 | `-1057963178` | `16#C0F0C356` | `PIDSISOM_ERR_NAN` | An input is NaN or Inf. | The block recovers by itself when the inputs are valid. Look for the cause in the measurement. |
 
 The warning `PIDSISOM_WRN_…` has the same meaning, in hexadecimal it starts with 16#80F0. The new parameters were not taken over.
+
+### Function description
+
+The controller adds up three parts and FeedForward and limits the result. The proportional part uses the weight of the setpoint, the derivative part only the controlled variable, the integral part the whole control error.
+
+<img src="PIDsisoM_diagram.png" width="900" alt="Block diagram of PIDsisoM" />
+
+#### Equations
+
+Transfer function form:
+
+```math
+U(s)=K_p\left[\,b\,W(s)-Y(s)+\frac{1}{T_i\,s}\left(W(s)-Y(s)\right)-\frac{T_d\,s}{1+T_f\,s}\,Y(s)\right]+U_{FF}(s)
+```
+
+Time domain form, <i>u<sub>D</sub></i> is the filtered derivative part:
+
+```math
+u(t)=K_p\left(b\,w(t)-y(t)\right)+\frac{K_p}{T_i}\int_0^t e(\tau)\,d\tau+u_D(t)+u_{FF}(t)+I(0),\qquad e(t)=w(t)-y(t)
+```
+
+```math
+T_f\,\frac{du_D(t)}{dt}+u_D(t)=-K_p\,T_d\,\frac{dy(t)}{dt}
+```
+
+Limitation: MinOut ≤ <i>u</i> ≤ MaxOut. With <i>b</i> = 1 and the derivative of the error <i>e</i> instead of −<i>y</i> you get the standard PID controller as used by MTBasicsPID:
+
+```math
+G_C(s)=\frac{U(s)}{E(s)}=K_p\left(1+\frac{1}{T_i\,s}+\frac{T_d\,s}{1+T_f\,s}\right)
+```
+
+Both controllers have the same response to a disturbance (as long as u is not at a limit), the same stability and robustness. They differ only in the response to a change of <i>w</i>. Conversion from the gains of the parts: <i>T</i><sub>i</sub> = <i>K</i><sub>p</sub> / <i>K</i><sub>i</sub>, <i>T</i><sub>d</sub> = <i>K</i><sub>d</sub> / <i>K</i><sub>p</sub>.
+
+#### Quantities
+
+| Symbol | In the block | Unit | Meaning |
+|---|---|---|---|
+| <i>w</i> | `SetValue` | unit of y | setpoint |
+| <i>y</i> | `ActValue` | unit of y | controlled variable, measured value |
+| <i>e</i> | – | unit of y | control error <i>w</i> − <i>y</i> |
+| <i>u</i> | `Out` | unit of u | manipulated variable, controller output |
+| <i>u</i><sub>FF</sub> | `FeedForward` | unit of u | feedforward, or the working point of a P or PD controller |
+| <i>K</i><sub>p</sub> | `Gain` | unit of u / unit of y | controller gain |
+| <i>T</i><sub>i</sub> | `IntegrationTime` | s | integration time |
+| <i>T</i><sub>d</sub> | `DerivativeTime` | s | derivative time |
+| <i>T</i><sub>f</sub> | `FilterTime` | s | filter time constant of the derivative |
+| <i>b</i> | `SetWeight` | – | weight of the setpoint in the proportional part |
+| <i>T</i><sub>s</sub> | `SampleTime` | µs | cycle time of the task, in seconds in the equations |
+| P, I, D | `ProportionalPart`<br>`IntegrationPart`<br>`DerivativePart` | unit of u | parts of the output, their sum with FeedForward is Out before the limitation |
+
+#### Calculation in one cycle
+
+The block uses the backward Euler method with the period <i>T</i><sub>s</sub>. In the cycle <i>k</i> it calculates:
+
+```math
+P(k)=K_p\left(b\,w(k)-y(k)\right)
+```
+
+```math
+d(k)=\frac{T_f\,d(k-1)-\left(y(k)-y(k-1)\right)}{T_f+T_s},\qquad D(k)=K_p\,T_d\,d(k)
+```
+
+```math
+I(k)=I(k-1)+\frac{K_p\,T_s}{T_i}\left(w(k)-y(k)\right)
+```
+
+```math
+u(k)=P(k)+I(k)+D(k)+u_{FF}(k),\qquad u_{min}\le u(k)\le u_{max}
+```
+
+**Anti-windup:** if the increment of I moved the output beyond a limit, I grows only to the value at which the output is exactly at the limit. Away from the limit, I changes at once, therefore the controller leaves the limit without a delay:
+
+```math
+I(k)=u_{max}-P(k)-D(k)-u_{FF}(k)
+```
+
+The same applies to the lower limit. If the output is already beyond the limit because of the other parts, I does not change towards the limit.
+
+**Without a jump:** if the controller has an I part, it is set in the manual mode and when the parameters are changed so that the output continues from the value <i>u</i><sub>0</sub>, which is ManualValue or the last Out:
+
+```math
+I(k)=u_0-P(k)-D(k)-u_{FF}(k)
+```
+
+**The first cycle** after Enable is switched on: D = 0 and I = <i>K</i><sub>p</sub>(1 − <i>b</i>)<i>w</i>, so the output starts as with a standard PID: <i>K</i><sub>p</sub>·<i>e</i> + FeedForward and the first increment of I. If the controller is to take over from a known value of u, switch it on in the manual mode.
+
+**In the steady state** (<i>y</i> = <i>w</i>) P = −<i>K</i><sub>p</sub>(1 − <i>b</i>)<i>w</i>. With <i>b</i> &lt; 1, P is therefore not zero, the integral part makes up for it. This is correct.
+
+#### Setpoint weight
+
+<img src="PIDsisoM_weight.png" width="900" alt="Effect of the setpoint weight" />
+
+Simulation of the block with the process 1.5 / ((0.5s + 1)(0.15s + 1)) and a dead time of 0.1 s, step of <i>w</i> from 0 to 50 at 0.5 s, disturbance +6.7 at the process input from 4 s. The parameters are from the example below. After the disturbance all three responses are the same.
+
+| `SetWeight` | Overshoot | Settling ±2 % | Maximum of Out |
+|---|---|---|---|
+| 1.0 | 8.1 % | 1.83 s | 97 |
+| 0.8 | 0.4 % | 0.87 s | 81 |
+| 0.5 | 0 % | 1.90 s | 56 |
+
+#### Choice of the parameters
+
+The Controller design window calculates the parameters from the identified model. When tuning by hand, change only one parameter at a time:
+
+| Parameter | When you increase it | Usual value |
+|---|---|---|
+| `Gain` | faster response and a smaller effect of a disturbance, but larger changes of u and lower robustness; too large a value makes the loop oscillate | from the design; negative if y falls when u rises |
+| `IntegrationTime` | calmer response, but slower removal of the error after a disturbance | from the design; 0 = no integral part |
+| `DerivativeTime` | better damping of a process of the 2nd order, but a larger effect of measurement noise on u | 0 for a process of the 1st order and with large noise |
+| `FilterTime` | less noise in u, but a weaker effect of the derivative part | <i>T</i><sub>d</sub> / 10, not less than the cycle time |
+| `SetWeight` | faster rise after a step of <i>w</i>, but a larger overshoot; no effect on a disturbance | 0.8 |
+| `MinOut`, `MaxOut` | larger range of the manipulated variable | the real range of the actuator, so that the anti-windup works |
+
+SampleTime must equal the real cycle time of the task. It is not a tuning parameter: with a wrong value all time constants are shifted.
+
+| Controller type | `IntegrationTime` | `DerivativeTime` | Property |
+|---|---|---|---|
+| P | 0 | 0 | permanent offset, enter the working point through FeedForward |
+| PI | &gt; 0 | 0 | no permanent offset, the most frequent choice |
+| PD | 0 | &gt; 0 | permanent offset, better damping |
+| PID | &gt; 0 | &gt; 0 | no permanent offset, faster with processes of the 2nd order |
+
+#### Example with parameters
+
+```iecst
+PROGRAM _INIT
+    RTInfo_0(enable := TRUE);
+    PID_param.SampleTime := RTInfo_0.cycle_time;    (* us *)
+    PID_param.Gain := 1.651;
+    PID_param.IntegrationTime := 0.65;              (* s *)
+    PID_param.DerivativeTime := 0.1154;             (* s *)
+    PID_param.FilterTime := 0.01154;                (* s *)
+    PID_param.SetWeight := 0.8;
+    PID_param.MinOut := 0.0;
+    PID_param.MaxOut := 100.0;
+END_PROGRAM
+
+PROGRAM _CYCLIC
+    PIDsisoM_0(Enable := TRUE, Parameter := PID_param, Update := ParUpdate,
+               SetValue := SetValue, ActValue := ActY);
+    OutU := PIDsisoM_0.Out;
+    IF PIDsisoM_0.UpdateDone THEN
+        ParUpdate := FALSE;
+    END_IF;
+END_PROGRAM
+```
+
+During operation write new values to PID_param and set ParUpdate := TRUE. All of them are taken over at once in one cycle. RTInfo is from the library brsystem.
 
 ### Behaviour
 
