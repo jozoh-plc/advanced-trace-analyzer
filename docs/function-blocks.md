@@ -8,10 +8,11 @@ Detailed description of the blocks from the libraries exported by [Advanced Trac
 |---|---|---|
 | [`LINIsiso`](#linisiso) | `LINsiso` | linearization: inverse static characteristic, between the controller and the PLC output |
 | [`LINFsiso`](#linfsiso) | `LINsiso` | direct static characteristic for a simulation of the process |
+| [`PIDsisoM`](#pidsisom) | `PIDsisoM` | PID controller with setpoint weight, multi-instance |
 | [`ProcessModel`](#processmodel) | `MDLsiso` | dynamic model of the process for a simulation without the real machine |
 
 - The blocks are written in ST according to IEC 61131-3. The main program can be in any language: ST, IL, LD, FBD, SFC, Automation Basic, C or C++.
-- The names LINIsiso, LINFsiso and ProcessModel are the default ones and can be changed in the export. The prefix of the constants is the name of the library in capital letters.
+- The names LINIsiso, LINFsiso and ProcessModel are the default ones and can be changed in the export, the name PIDsisoM is fixed. The prefix of the constants is the name of the library in capital letters.
 - Colours in the pictures: orange = basic parameters and commands, gray = variables read and written in every cycle, white = extended functions. Optional parameters are in italics.
 
 ## LINIsiso
@@ -123,6 +124,91 @@ SimV = LINFsiso_0.Out;
 - **Dynamics:** the block has none, Out changes at once. Connect ProcessModel after it.
 - If only one direction was measured, the other one gives Out = 0 and LimitExceed = TRUE. The tables are initial values in the .fun file and are checked once after Enable is switched on. After changing them switch Enable off and on.
 - **Manual change of the table:** each block has its own copy, change it in both LINIsiso and LINFsiso.
+
+## PIDsisoM
+
+PIDsisoM is a PID controller. The parameters Gain, IntegrationTime, DerivativeTime and FilterTime have the same meaning as in MTPIDParametersType. It takes the derivative of ActValue only, therefore u has no peak after a step of the setpoint, and the weight SetWeight reduces the overshoot. The response to a disturbance is the same as with a usual PID.
+
+<img src="PIDsisoM_FB.png" width="520" alt="Function block PIDsisoM" />
+
+### Interface
+
+| I/O | Parameter | Data type | Description |
+|---|---|---|---|
+| IN | `Enable` | `BOOL` | TRUE = the block calculates, FALSE = all outputs are 0. |
+| IN | `Parameter` | `PIDsisoM_Param_typ` | Parameters, taken over after Enable is switched on or on a rising edge of Update. |
+| IN | `Update` | `BOOL` | Rising edge: take over new parameters without a jump of Out. |
+| IN | `SetValue` | `LREAL` | Setpoint w. |
+| IN | `ActValue` | `LREAL` | Controlled variable y. |
+| IN | *`FeedForward`* | `LREAL` | Value added to the output. Optional. |
+| IN | *`ManualMode`* | `BOOL` | TRUE = Out follows ManualValue. Optional. |
+| IN | *`ManualValue`* | `LREAL` | Output in the manual mode. Optional. |
+| OUT | `Active` | `BOOL` | The block is active and Out is valid. |
+| OUT | `Error` | `BOOL` | Error, Out = 0. The cause is in StatusID. |
+| OUT | `StatusID` | `DINT` | Status information, 0 = no error (see the table StatusID). |
+| OUT | `UpdateDone` | `BOOL` | The new parameters were taken over, TRUE until Update = FALSE. |
+| OUT | `Out` | `LREAL` | Manipulated variable u, MinOut to MaxOut. |
+| OUT | *`OutLimited`* | `BOOL` | Out is at a limit. Optional. |
+| OUT | *`ProportionalPart`* | `LREAL` | Proportional part. Optional. |
+| OUT | *`IntegrationPart`* | `LREAL` | Integral part. Optional. |
+| OUT | *`DerivativePart`* | `LREAL` | Derivative part. Optional. |
+
+### PIDsisoM_Param_typ
+
+| Parameter | Data type | Description |
+|---|---|---|
+| `Gain` | `LREAL` | Gain Kp, must not be 0. Its sign is the sign of the process gain. |
+| `IntegrationTime` | `LREAL` | Integration time Ti [s], 0 = no integral part. |
+| `DerivativeTime` | `LREAL` | Derivative time Td [s], 0 = no derivative part. |
+| `FilterTime` | `LREAL` | Filter time constant of the derivative Tf [s], usually Td / 10. |
+| `SetWeight` | `LREAL` | Setpoint weight 0 to 1, usually 0.8. 1 = no weighting, as in a usual PID. |
+| `MinOut, MaxOut` | `LREAL` | Limits of Out, MinOut &lt; MaxOut. |
+| `SampleTime` | `UDINT` | Cycle time of the task [µs], for example RTInfo_0.cycle_time. |
+
+### Call syntax
+
+ST
+
+```iecst
+PIDsisoM_0(Enable := TRUE, Parameter := PID_param, Update := ParUpdate, SetValue := SetValue, ActValue := ActY,
+           ManualMode := ManualMode, ManualValue := ManualU);
+OutU := PIDsisoM_0.Out;
+```
+
+C, C++
+
+```c
+PIDsisoM_0.Enable = 1;
+PIDsisoM_0.Parameter = PID_param;
+PIDsisoM_0.Update = ParUpdate;
+PIDsisoM_0.SetValue = SetValue;
+PIDsisoM_0.ActValue = ActY;
+PIDsisoM_0.ManualMode = ManualMode;
+PIDsisoM_0.ManualValue = ManualU;
+PIDsisoM(&PIDsisoM_0);
+OutU = PIDsisoM_0.Out;
+```
+
+### StatusID
+
+| StatusID | Hex | Constant | Cause | Solution |
+|---|---|---|---|---|
+| `-1057963183` | `16#C0F0C351` | `PIDSISOM_ERR_SAMPLETIME` | SampleTime is 0. | Enter the cycle time of the task. |
+| `-1057963182` | `16#C0F0C352` | `PIDSISOM_ERR_LIMITS` | MinOut is not less than MaxOut. | Correct the limits. |
+| `-1057963181` | `16#C0F0C353` | `PIDSISOM_ERR_GAIN` | Gain is 0 or not a valid number. | Enter the gain. |
+| `-1057963180` | `16#C0F0C354` | `PIDSISOM_ERR_TIME` | A time constant is negative or not a valid number. | Correct the time constants. |
+| `-1057963179` | `16#C0F0C355` | `PIDSISOM_ERR_WEIGHT` | SetWeight is outside 0 to 1. | Enter 0 to 1. |
+| `-1057963178` | `16#C0F0C356` | `PIDSISOM_ERR_NAN` | An input is NaN or Inf. | The block recovers by itself when the inputs are valid. Look for the cause in the measurement. |
+
+The warning `PIDSISOM_WRN_…` has the same meaning, in hexadecimal it starts with 16#80F0. The new parameters were not taken over.
+
+### Behaviour
+
+- **Multi-instance:** all data are in the instance. Declare one for each controller and call it once per cycle.
+- **Invalid parameters:** when switching on, Error = TRUE and Out = 0. When changing during operation, the block continues with the old ones and StatusID is the warning PIDSISOM_WRN_….
+- **Change of the mode:** from manual to automatic it is without a jump. For the other direction write ManualValue := Out in the automatic mode.
+- **IntegrationTime = 0:** P or PD controller. SetWeight is then 1 and a change of the mode or the parameters is not without a jump.
+- **Anti-windup:** at a limit the integral part changes only away from it.
 
 ## ProcessModel
 
