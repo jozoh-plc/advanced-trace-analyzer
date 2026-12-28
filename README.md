@@ -91,7 +91,7 @@ The results can be exported as a library with function blocks in ST. They can be
 
 <img src="docs/LINIsiso_FB.png" width="440" alt="Function block LINIsiso" />
 
-Interface, call syntax, StatusID and an example: [Function blocks for Automation Studio](docs/function-blocks.md).
+Interface, call syntax, StatusID and examples, for `PIDsisoM` also the [equations and the choice of the parameters](docs/function-blocks.md#function-description): [Function blocks for Automation Studio](docs/function-blocks.md).
 
 **Adding a library to a project**
 
