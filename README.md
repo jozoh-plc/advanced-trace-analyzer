@@ -1,6 +1,6 @@
 # Advanced Trace Analyzer
 
-Windows program for viewing and evaluating Trace records from **B&R Automation Studio 6** and general CSV files: step response, comparison of controllers, linearization, system identification and controller design.
+Windows program for viewing and evaluating Trace records from **B&R Automation Studio 6**, general CSV files and **Matlab/Simulink** data: step response, comparison of controllers, linearization, system identification and controller design.
 
 [![Main window with a step response evaluated between two cursors](docs/main_window.png)](docs/main_window.png)
 
@@ -27,12 +27,13 @@ The program is not digitally signed, so Windows may show a SmartScreen warning a
 - **Linearization:** static characteristic with a dead zone and its inverse, measured from steps of the input.
 - **System identification:** process models with dead time, OE, ARX and ARMAX, automatic selection of the structure, validation and residual test.
 - **Controller design:** P, PI, PD and PID parameters from the identified model, with a simulation of the closed loop.
+- **Import:** Matlab, Octave and Simulink (`.mat`), text and CSV with a selectable layout.
 - **Export:** Excel, CSV, Matlab, Python, C, HTML reports and libraries for Automation Studio.
 - **Languages:** English and Slovak, with an illustrated user guide that works offline.
 
 ## Quick Start
 
-1. Start the program and drag a CSV file into the window, or choose *Help → Insert sample record*.
+1. Start the program and drag a CSV or `.mat` file into the window, or choose *Help → Insert sample record*.
 2. Check the role of the signals in the table: `w` set value, `y` controlled variable, `u` manipulated variable.
 3. Click in the plot to place the cursors: C1 at or before the step, C2 in the steady state.
 4. Read the results on the *Calculations* tab.
